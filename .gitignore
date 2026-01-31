@@ -1,0 +1,64 @@
+# VerOCode - Git Ignore Configuration
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+venv/
+ENV/
+
+# IDEs
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Testing
+.pytest_cache/
+.coverage/
+.tox/
+htmlcov/
+
+# Monitor (C)
+monitor/build/
+monitor/*.o
+monitor/*.a
+monitor/tests/unit_tests
+monitor/examples/integration_example
+
+# Output
+output/
+results/
+tmp/
+temp/
+*.log
+
+# Docker
+*.log
+
+# Environment
+.env
+.env.local
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Coverage data
+*.cov
+*.xml
+*.json
+*.txt
+
+# Backup files
+*.bak
+*.backup

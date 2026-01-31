@@ -1,0 +1,166 @@
+version: '3.8'
+
+services:
+  # VerOCode Analyzer service
+  analyzer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    image: verocode:latest
+    container_name: verocode-analyzer
+    volumes:
+      # Mount project directory
+      - ./:/verocode:ro
+      # Mount input/output directories
+      - ./input:/input:rw
+      - ./output:/output:rw
+    environment:
+      - VEROCODE_LOG_LEVEL=INFO
+      - VEROCODE_MAX_THREADS=4
+    working_dir: /verocode
+    command: ["bash"]
+    networks:
+      - verocode-network
+
+  # Development service with additional tools
+  dev:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: development
+    image: verocode:dev
+    container_name: verocode-dev
+    volumes:
+      # Full mount for development
+      - ./:/workspace:rw
+    environment:
+      - PYTHONUNBUFFERED=1
+      - TERM=xterm-256color
+    working_dir: /workspace
+    command: ["/bin/bash"]
+    networks:
+      - verocode-network
+    ports:
+      # JupyterLab
+      - "8888:8888"
+      # Future web interface
+      - "8080:8080"
+      # Future API server
+      - "5000:5000"
+
+  # Jupyter notebook service
+  jupyter:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: development
+    image: verocode:dev
+    container_name: verocode-jupyter
+    volumes:
+      - ./:/workspace:rw
+      - ./notebooks:/notebooks:rw
+    environment:
+      - JUPYTER_ENABLE_LAB=yes
+    working_dir: /workspace
+    command: >
+      bash -c "
+        pip install jupyterlab && \
+        jupyter lab --ip=0.0.0.0 --port=8888 --no-browser \
+          --allow-root --NotebookApp.token='' --NotebookApp.password='' \
+          --notebook-dir=/notebooks
+      "
+    ports:
+      - "8888:8888"
+    networks:
+      - verocode-network
+
+  # CI service for automated testing
+  ci:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    image: verocode:latest
+    container_name: verocode-ci
+    volumes:
+      - ./:/verocode:ro
+    environment:
+      - CI=true
+    working_dir: /verocode
+    command: >
+      bash -c "
+        echo 'Running CI Pipeline...' && \
+        echo '====================' && \
+        echo '' && \
+        echo '1. Python Lint...' && \
+        flake8 analyzer/ --count --select=E9,F63,F7,F82 --show-source --statistics && \
+        echo '' && \
+        echo '2. Python Tests...' && \
+        pytest tests/ -v --tb=short && \
+        echo '' && \
+        echo '3. Monitor Build...' && \
+        cd monitor && make && \
+        echo '' && \
+        echo '4. Monitor Tests...' && \
+        ./tests/unit_tests && \
+        echo '' && \
+        echo '✓ CI Pipeline Complete!'
+      "
+    networks:
+      - verocode-network
+
+  # Benchmark service
+  benchmark:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: runtime
+    image: verocode:latest
+    container_name: verocode-benchmark
+    volumes:
+      - ./:/verocode:ro
+      - ./benchmark-results:/benchmark-results:rw
+    environment:
+      - BENCHMARK_OUTPUT=/benchmark-results
+    working_dir: /verocode
+    command: >
+      bash -c "
+        echo 'Running Performance Benchmarks...' && \
+        pip install pytest-benchmark && \
+        pytest tests/benchmarks/ --benchmark-only --benchmark-json=/benchmark-results/output.json && \
+        echo '✓ Benchmarks complete! Results saved to /benchmark-results'
+      "
+    networks:
+      - verocode-network
+
+  # Documentation builder
+  docs:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: development
+    image: verocode:dev
+    container_name: verocode-docs
+    volumes:
+      - ./:/workspace:rw
+      - ./docs/_build:/workspace/docs/_build:rw
+    working_dir: /workspace/docs
+    command: >
+      bash -c "
+        pip install sphinx sphinx-rtd-theme sphinx-autodoc-typehints && \
+        make clean && \
+        make html && \
+        echo '✓ Documentation built successfully!'
+      "
+    networks:
+      - verocode-network
+
+networks:
+  verocode-network:
+    driver: bridge
+    name: verocode-network
+
+volumes:
+  benchmark-results:
+    name: verocode-benchmark-results
